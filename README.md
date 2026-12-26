@@ -1,5 +1,14 @@
 # جامع القراء — تطبيق القرآن الكريم (Flutter)
 
+## التحميل المباشر (Android)
+
+- **تحميل ملف التطبيق مباشرة (`app-release.apk`):**
+  [اضغط هنا لتحميل التطبيق](https://github.com/ayaadamr50-source/quran_kareem/releases/latest/download/app-release.apk)
+- **صفحة الإصدار:**
+  https://github.com/ayaadamr50-source/quran_kareem/releases/latest
+
+> بعد التحميل، افتح ملف `app-release.apk` ووافق على التثبيت من مصادر غير معروفة إذا طلب الهاتف ذلك.
+
 تطبيق موبايل متكامل للقرآن الكريم مبني بـ **Flutter** (يدعم **Android** و **iOS**) بواجهة عربية كاملة من اليمين إلى اليسار (RTL)، وتصميم إسلامي هادئ باللونين الزمردي والذهبي مع دعم الوضع الفاتح والداكن.
 
 ## المميزات الرئيسية
