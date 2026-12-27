@@ -46,6 +46,8 @@ dependencies:
   flutter_compass: ^0.8.1
   provider: ^6.1.6
   intl: ^0.20.3
+  package_info_plus: any
+  ota_update: any
 
 dev_dependencies:
   flutter_test:
