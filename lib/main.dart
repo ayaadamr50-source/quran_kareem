@@ -7,6 +7,7 @@ import 'services/audio_player_service.dart';
 import 'services/prayer_times_service.dart';
 import 'services/quran_api_service.dart';
 import 'services/storage_service.dart';
+import 'update_checker.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,7 +60,14 @@ class QuranKareemApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: const MainShell(),
+            home: Builder(
+        builder: (context) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            checkForUpdate(context);
+          });
+          return const MainShell();
+        },
+      ),
     );
   }
 }
