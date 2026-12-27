@@ -5,9 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:ota_update/ota_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-
+bool _updateChecked = false;
 Future<void> checkForUpdate(BuildContext context) async {
   if (kIsWeb) return;
+    if (_updateChecked) return;
+  _updateChecked = true;
   try {
     final response = await http.get(
       Uri.parse(
