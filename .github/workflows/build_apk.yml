@@ -39,8 +39,37 @@ jobs:
       - name: Run tests
         run: flutter test
 
+      - name: Configure release signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Missing release signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/upload-keystore.jks
+          cat > android/key.properties <<EOF
+          storePassword=${KEYSTORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=${GITHUB_WORKSPACE}/android/upload-keystore.jks
+          EOF
+
       - name: Build release APK
         run: flutter build apk --release
+
+      - name: Verify APK uses permanent release signing key
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          CERT_OUTPUT=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
+          echo "$CERT_OUTPUT"
+          if echo "$CERT_OUTPUT" | grep -q "CN=Android Debug"; then
+            echo "::error::Release APK was signed with the debug keystore!"
+            exit 1
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -71,3 +100,7 @@ jobs:
           - بوصلة اتجاه القبلة" \
               --latest
           fi
+
+      - name: Clean up signing files
+        if: always()
+        run: rm -f android/upload-keystore.jks android/key.properties
