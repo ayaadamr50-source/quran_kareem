@@ -6,8 +6,10 @@ import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/reciter.dart';
 import '../services/app_state.dart';
+import '../services/app_update_service.dart';
 import '../services/audio_player_service.dart';
 import '../widgets/islamic_pattern.dart';
+import '../widgets/update_dialog.dart';
 import 'favorites_screen.dart';
 import 'radios_screen.dart';
 import 'reciter_detail_screen.dart';
@@ -44,6 +46,49 @@ class _HomeScreenState extends State<HomeScreen> {
     if (h >= 4 && h < 12) return 'صباح الخير والبركة';
     if (h >= 12 && h < 17) return 'طاب يومك بذكر الله';
     return 'مساء الطمأنينة والسكينة';
+  }
+
+  Future<void> _showAboutSheet(BuildContext context) async {
+    final version = await AppUpdateService().getCurrentVersion();
+    if (!context.mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'جامع القراء — القرآن الكريم',
+                textAlign: TextAlign.center,
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'الإصدار الحالي: $version',
+                textAlign: TextAlign.center,
+                style: Theme.of(ctx).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  AppUpdateDialog.checkAndPrompt(
+                    context,
+                    showNoUpdateMessage: true,
+                  );
+                },
+                icon: const Icon(Icons.system_update_rounded),
+                label: const Text('التحقق من التحديثات'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _openReciter(BuildContext context, Reciter reciter) {
@@ -88,6 +133,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       : Icons.dark_mode_outlined,
                 ),
                 tooltip: state.isDarkMode ? 'الوضع الفاتح' : 'الوضع الداكن',
+              ),
+              IconButton(
+                onPressed: () => _showAboutSheet(context),
+                icon: const Icon(Icons.info_outline_rounded),
+                tooltip: 'حول التطبيق والتحديثات',
               ),
               const SizedBox(width: 4),
             ],

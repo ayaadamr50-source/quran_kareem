@@ -53,15 +53,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.0"
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          TAG="v${VERSION}"
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber
           else
             gh release create "$TAG" "$APK_PATH" \
-              --title "جامع القراء — القرآن الكريم (v1.0.0)" \
+              --title "جامع القراء — القرآن الكريم (${TAG})" \
               --notes "رابط التحميل المباشر لتطبيق جامع القراء (Android APK):
           - جميع القراء والمشايخ (246+ قارئ) مع البحث والفلترة حسب الرواية
+          - التشغيل في الخلفية مع إشعار التحكم و MediaSession و WakeLock
+          - تحديث تلقائي داخل التطبيق من GitHub Releases
           - إذاعات القرآن الكريم المباشرة
           - مواقيت الصلاة والتاريخ الهجري مع عداد تنازلي
           - الأذكار اليومية والمسبحة الإلكترونية (بدون إنترنت)

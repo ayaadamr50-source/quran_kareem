@@ -1,3 +1,4 @@
+import 'package:audio_service/audio_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'core/theme/app_theme.dart';
@@ -6,6 +7,7 @@ import 'services/app_state.dart';
 import 'services/audio_player_service.dart';
 import 'services/prayer_times_service.dart';
 import 'services/quran_api_service.dart';
+import 'services/quran_audio_handler.dart';
 import 'services/storage_service.dart';
 
 Future<void> main() async {
@@ -14,9 +16,30 @@ Future<void> main() async {
   final storage = StorageService();
   await storage.init();
 
+  QuranAudioHandler? audioHandler;
+  try {
+    audioHandler = await AudioService.init<QuranAudioHandler>(
+      builder: () => QuranAudioHandler(),
+      config: const AudioServiceConfig(
+        androidNotificationChannelId: 'com.jamialqurra.quran_kareem.audio',
+        androidNotificationChannelName: 'تلاوات القرآن الكريم',
+        androidNotificationChannelDescription:
+            'إشعار تشغيل تلاوات القرآن الكريم في الخلفية',
+        androidNotificationOngoing: true,
+        androidStopForegroundOnPause: true,
+        androidNotificationIcon: 'mipmap/ic_launcher',
+        androidShowNotificationBadge: false,
+        fastForwardInterval: Duration(seconds: 10),
+        rewindInterval: Duration(seconds: 10),
+      ),
+    );
+  } catch (_) {
+    audioHandler = null;
+  }
+
   final quranApi = QuranApiService(storage);
   final prayerApi = PrayerTimesService(storage);
-  final audio = AudioPlayerService(storage);
+  final audio = AudioPlayerService(storage, audioHandler: audioHandler);
 
   final appState = AppState(
     storage: storage,

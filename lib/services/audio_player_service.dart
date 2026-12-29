@@ -1,16 +1,22 @@
 import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import '../models/audio_track.dart';
 import '../models/surah.dart';
+import 'quran_audio_handler.dart';
 import 'storage_service.dart';
 
 enum RepeatModeOption { off, repeatOne, autoNext }
 
 class AudioPlayerService extends ChangeNotifier {
+  static const _permissionChannel =
+      MethodChannel('com.jamialqurra.quran_kareem/permissions');
+
   final StorageService _storage;
   final AudioPlayer _player;
+  final QuranAudioHandler? _audioHandler;
 
   AudioTrack? _currentTrack;
   AudioTrack? _lastPlayedTrack;
@@ -18,19 +24,31 @@ class AudioPlayerService extends ChangeNotifier {
   bool _isBuffering = false;
   String? _errorMessage;
   Duration _position = Duration.zero;
+  Duration _bufferedPosition = Duration.zero;
   Duration _duration = Duration.zero;
+  ProcessingState _processingState = ProcessingState.idle;
   double _speed = 1.0;
   RepeatModeOption _repeatMode = RepeatModeOption.autoNext;
   DateTime? _sleepUntil;
   bool _stopAtEndOfSurah = false;
   Timer? _sleepTimer;
   List<Surah> _suwar = const [];
+  bool _notificationPermissionRequested = false;
+  bool _isTransitioning = false;
 
   final List<StreamSubscription<dynamic>> _subs = [];
 
-  AudioPlayerService(this._storage, {AudioPlayer? player})
-      : _player = player ?? AudioPlayer() {
+  AudioPlayerService(
+    this._storage, {
+    AudioPlayer? player,
+    this._audioHandler,
+  }) : _player = player ??
+            AudioPlayer(
+              handleAudioSessionActivation: true,
+              androidApplyAudioAttributes: true,
+            ) {
     _lastPlayedTrack = _storage.getLastTrack();
+    _bindAudioHandler();
     _initSessionAndListeners();
   }
 
@@ -46,6 +64,64 @@ class AudioPlayerService extends ChangeNotifier {
   DateTime? get sleepUntil => _sleepUntil;
   bool get stopAtEndOfSurah => _stopAtEndOfSurah;
   bool get hasSleepTimer => _sleepUntil != null || _stopAtEndOfSurah;
+
+  void _bindAudioHandler() {
+    final handler = _audioHandler;
+    if (handler == null) return;
+    handler.onPlay = () async {
+      if (_currentTrack == null) {
+        if (_lastPlayedTrack != null) {
+          await playTrack(_lastPlayedTrack!);
+        }
+        return;
+      }
+      if (_player.processingState == ProcessingState.idle ||
+          _errorMessage != null) {
+        await playTrack(_currentTrack!);
+      } else {
+        await _player.play();
+      }
+    };
+    handler.onPause = () => _player.pause();
+    handler.onStop = stop;
+    handler.onSeek = seek;
+    handler.onSkipToNext = playNext;
+    handler.onSkipToPrevious = playPrevious;
+    handler.onSeekRelative = seekRelative;
+  }
+
+  Future<void> _requestNotificationPermissionIfNeeded() async {
+    if (_notificationPermissionRequested) return;
+    _notificationPermissionRequested = true;
+    try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        await _permissionChannel.invokeMethod('requestNotificationPermission');
+      }
+    } catch (_) {
+      // Ignore in headless tests or unsupported platforms
+    }
+  }
+
+  void _syncHandlerState() {
+    final handler = _audioHandler;
+    final track = _currentTrack;
+    if (handler == null || track == null) return;
+    final effectiveProcessing =
+        (_isTransitioning && _processingState == ProcessingState.idle)
+            ? ProcessingState.loading
+            : _processingState;
+    final effectivePlaying = _isPlaying || _isTransitioning;
+    handler.syncPlaybackState(
+      playing: effectivePlaying,
+      processingState: effectiveProcessing,
+      position: _position,
+      bufferedPosition: _bufferedPosition,
+      speed: track.isRadio ? 1.0 : _speed,
+      isRadio: track.isRadio,
+      canGoNext: canGoNext,
+      canGoPrevious: canGoPrevious,
+    );
+  }
 
   void updateSuwar(List<Surah> suwar) {
     _suwar = suwar;
@@ -70,33 +146,49 @@ class AudioPlayerService extends ChangeNotifier {
       final playing = state.playing;
       final proc = state.processingState;
       _isPlaying = playing;
+      _processingState = proc;
       _isBuffering =
           proc == ProcessingState.loading || proc == ProcessingState.buffering;
 
       if (proc == ProcessingState.completed) {
         _handleTrackCompleted();
       }
+      _syncHandlerState();
       notifyListeners();
     }));
 
     _subs.add(_player.positionStream.listen((pos) {
       _position = pos;
+      _syncHandlerState();
       notifyListeners();
+    }));
+
+    _subs.add(_player.bufferedPositionStream.listen((pos) {
+      _bufferedPosition = pos;
     }));
 
     _subs.add(_player.durationStream.listen((dur) {
       _duration = dur ?? Duration.zero;
+      _audioHandler?.syncMediaItem(_currentTrack, _duration);
+      _syncHandlerState();
       notifyListeners();
     }));
   }
 
   Future<void> playTrack(AudioTrack track) async {
+    await _requestNotificationPermissionIfNeeded();
+
+    _isTransitioning = true;
     _errorMessage = null;
     _currentTrack = track;
     _lastPlayedTrack = track;
     _position = Duration.zero;
+    _bufferedPosition = Duration.zero;
     _duration = Duration.zero;
+    _processingState = ProcessingState.loading;
     _isBuffering = true;
+    _audioHandler?.syncMediaItem(track, Duration.zero);
+    _syncHandlerState();
     notifyListeners();
 
     await _storage.saveLastTrack(track);
@@ -104,11 +196,15 @@ class AudioPlayerService extends ChangeNotifier {
     try {
       await _player.setUrl(track.url);
       await _player.setSpeed(track.isRadio ? 1.0 : _speed);
+      _isTransitioning = false;
       await _player.play();
     } catch (e) {
+      _isTransitioning = false;
       _isBuffering = false;
       _isPlaying = false;
+      _processingState = ProcessingState.idle;
       _errorMessage = 'تعذّر تشغيل الصوت. تأكد من اتصالك بالإنترنت وحاول مجدداً.';
+      _syncHandlerState();
       notifyListeners();
     }
   }
@@ -140,6 +236,8 @@ class AudioPlayerService extends ChangeNotifier {
             ? _duration
             : position);
     await _player.seek(clamped);
+    _position = clamped;
+    _syncHandlerState();
   }
 
   Future<void> seekRelative(int seconds) async {
@@ -152,6 +250,7 @@ class AudioPlayerService extends ChangeNotifier {
     if (!(_currentTrack?.isRadio ?? true)) {
       await _player.setSpeed(value);
     }
+    _syncHandlerState();
     notifyListeners();
   }
 
@@ -269,8 +368,11 @@ class AudioPlayerService extends ChangeNotifier {
     _currentTrack = null;
     _isPlaying = false;
     _isBuffering = false;
+    _processingState = ProcessingState.idle;
     _position = Duration.zero;
+    _bufferedPosition = Duration.zero;
     _duration = Duration.zero;
+    _audioHandler?.syncIdle();
     notifyListeners();
   }
 

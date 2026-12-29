@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../widgets/mini_player.dart';
+import '../widgets/update_dialog.dart';
 import 'azkar_screen.dart';
 import 'home_screen.dart';
 import 'prayer_times_screen.dart';
@@ -15,6 +16,16 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        AppUpdateDialog.checkAndPrompt(context);
+      }
+    });
+  }
 
   void _goToTab(int index) {
     if (_index == index) return;
