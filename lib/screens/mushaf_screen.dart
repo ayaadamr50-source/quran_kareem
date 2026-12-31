@@ -32,7 +32,7 @@ class MushafScreen extends StatelessWidget {
           return ListView.separated(
             padding: const EdgeInsets.all(16),
             itemCount: surahs.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
             itemBuilder: (context, i) {
               final s = surahs[i];
               final type = s.revelationType == 'Meccan' ? 'مكية' : 'مدنية';
@@ -42,7 +42,7 @@ class MushafScreen extends StatelessWidget {
                 child: ListTile(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   leading: CircleAvatar(
-                    backgroundColor: AppColors.emerald.withOpacity(0.25),
+                    backgroundColor: AppColors.emerald.withValues(alpha: 0.25),
                     child: Text(_arabicNumber(s.number), style: const TextStyle(color: AppColors.gold, fontSize: 13)),
                   ),
                   title: Text(s.name, style: const TextStyle(color: AppColors.textPrimary, fontSize: 18, fontWeight: FontWeight.bold)),
