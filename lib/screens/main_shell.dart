@@ -3,6 +3,7 @@ import '../widgets/mini_player.dart';
 import '../widgets/update_dialog.dart';
 import 'azkar_screen.dart';
 import 'home_screen.dart';
+import 'mushaf_screen.dart';
 import 'prayer_times_screen.dart';
 import 'qibla_screen.dart';
 import 'reciters_screen.dart';
@@ -40,6 +41,7 @@ class _MainShellState extends State<MainShell> {
       const PrayerTimesScreen(),
       const AzkarScreen(),
       const QiblaScreen(),
+    const MushafScreen(),
     ];
 
     return Scaffold(
@@ -90,6 +92,7 @@ class _MainShellState extends State<MainShell> {
                   selectedIcon: Icon(Icons.explore_rounded),
                   label: 'القبلة',
                 ),
+        NavigationDestination(icon: Icon(Icons.auto_stories_outlined), selectedIcon: Icon(Icons.auto_stories), label: 'المصحف'),
               ],
             ),
           ),
