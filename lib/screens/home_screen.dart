@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../models/reciter.dart';
@@ -46,6 +47,47 @@ class _HomeScreenState extends State<HomeScreen> {
     if (h >= 4 && h < 12) return 'صباح الخير والبركة';
     if (h >= 12 && h < 17) return 'طاب يومك بذكر الله';
     return 'مساء الطمأنينة والسكينة';
+  }
+
+  Future<void> _showFeedbackDialog(BuildContext context) async {
+    final controller = TextEditingController();
+    final feedback = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('رأيك يهمنا'),
+        content: TextField(
+          controller: controller,
+          minLines: 3,
+          maxLines: 5,
+          decoration: const InputDecoration(
+            hintText: 'اكتب رأيك أو اقتراحك هنا...',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: const Text('إرسال'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+
+    if (feedback == null) return;
+
+    final uri = Uri.parse(
+      'https://wa.me/201095058347?text=${Uri.encodeComponent(feedback)}',
+    );
+    if (!await launchUrl(uri)) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر فتح واتساب.')),
+      );
+    }
   }
 
   Future<void> _showAboutSheet(BuildContext context) async {
@@ -124,6 +166,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
                 icon: const Icon(Icons.favorite_outline_rounded),
                 tooltip: 'المفضلة',
+              ),
+              IconButton(
+                onPressed: () => _showFeedbackDialog(context),
+                icon: const Icon(Icons.rate_review_outlined),
+                tooltip: 'رأيك يهمنا',
               ),
               IconButton(
                 onPressed: state.toggleTheme,
