@@ -18,6 +18,11 @@ class AppColors {
   static const Color lightBorder = Color(0xFFE7E0D0);
   static const Color lightText = Color(0xFF182420);
   static const Color lightMuted = Color(0xFF61706B);
+  static const Color bg = lightBg;
+  static const Color surface = lightCard;
+  static const Color textPrimary = lightText;
+  static const Color textSecondary = lightMuted;
+  static const Color textMuted = lightMuted;
 
   // Serene emerald-night dark surfaces
   static const Color darkBg = Color(0xFF0C1513);
