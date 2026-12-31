@@ -82,14 +82,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+          VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1)
+          VERSION=${VERSION%%+*}
+          if [ -z "$VERSION" ]; then
+            echo "::error::Could not read version from pubspec.yaml."
+            exit 1
+          fi
           TAG="v${VERSION}"
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber
+            gh release edit "$TAG" --title "$TAG" --latest
           else
             gh release create "$TAG" "$APK_PATH" \
-              --title "جامع القراء — القرآن الكريم (${TAG})" \
+              --title "$TAG" \
               --notes "رابط التحميل المباشر لتطبيق جامع القراء (Android APK):
           - جميع القراء والمشايخ (246+ قارئ) مع البحث والفلترة حسب الرواية
           - التشغيل في الخلفية مع إشعار التحكم و MediaSession و WakeLock
