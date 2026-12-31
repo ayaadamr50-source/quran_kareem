@@ -6,6 +6,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -90,10 +94,7 @@ jobs:
           fi
           TAG="v${VERSION}"
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH" --clobber
-            gh release edit "$TAG" --title "$TAG" --latest
-          else
+          create_release() {
             gh release create "$TAG" "$APK_PATH" \
               --title "$TAG" \
               --notes "رابط التحميل المباشر لتطبيق جامع القراء (Android APK):
@@ -105,6 +106,23 @@ jobs:
           - الأذكار اليومية والمسبحة الإلكترونية (بدون إنترنت)
           - بوصلة اتجاه القبلة" \
               --latest
+          }
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if gh release upload "$TAG" "$APK_PATH" --clobber; then
+              gh release edit "$TAG" --title "$TAG" --latest
+            else
+              echo "::warning::Upload to release $TAG failed; replacing the release."
+              if ! gh release delete "$TAG" --yes; then
+                if gh release view "$TAG" >/dev/null 2>&1; then
+                  echo "::error::Could not delete the broken release $TAG."
+                  exit 1
+                fi
+              fi
+              create_release
+            fi
+          else
+            create_release
           fi
 
       - name: Clean up signing files
