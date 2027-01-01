@@ -32,7 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    AppUpdateService.checkForUpdate().then((info) { if (mounted && info != null) setState(() => _hasUpdate = true); });
+    AppUpdateService().checkForUpdate().then((info) { if (mounted && info != null) setState(() => _hasUpdate = true); });
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
