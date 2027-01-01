@@ -1,4 +1,6 @@
-import '../models/prayer_times.dart';import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../models/prayer_times.dart';
+import 'storage_service.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -25,51 +27,48 @@ class NotificationService {
         ?.requestExactAlarmsPermission();
   }
 
-  static Future<void> schedule({
-    required int id,
-    required String title,
-    required String body,
-    required DateTime dateTime,
+  static Future<void> schedulePrayers(
+    List<PrayerItem> items, {
+    required bool adhanEnabled,
+    required MuezzinOption muezzin,
   }) async {
-    const android = AndroidNotificationDetails(
-      'main_channel',
-      'التنبيهات',
-      channelDescription: 'تنبيهات التطبيق',
-      importance: Importance.max,
-      priority: Priority.high,
-    );
+    // إلغاء أي تنبيهات صلاة قديمة قبل الجدولة من جديد
+    for (var i = 100; i < 110; i++) {
+      await _plugin.cancel(i);
+    }
+    if (!adhanEnabled) return;
 
-    const details = NotificationDetails(android: android);
+    final now = DateTime.now();
+    for (var i = 0; i < items.length; i++) {
+      final item = items[i];
+      if (item.key == 'Sunrise') continue;
+      var dt = item.dateTime;
+      if (dt.isBefore(now)) dt = dt.add(const Duration(days: 1));
 
-    await _plugin.zonedSchedule(
-      id,
-      title,
-      body,
-      tz.TZDateTime.from(dateTime, tz.local),
-      details,
-      androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
-    );
+      // قناة منفصلة لكل مؤذن لأن صوت القناة لا يتغير بعد إنشائها
+      final android = AndroidNotificationDetails(
+        'adhan_${muezzin.id}',
+        'الأذان - ${muezzin.nameAr}',
+        channelDescription: 'تنبيه الأذان عند دخول وقت الصلاة',
+        importance: Importance.max,
+        priority: Priority.high,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound(muezzin.rawName),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
+      );
+
+      await _plugin.zonedSchedule(
+        100 + i,
+        'حان الآن وقت صلاة ${item.nameAr}',
+        'أذان ${item.nameAr} - ${muezzin.nameAr}',
+        tz.TZDateTime.from(dt, tz.local),
+        NotificationDetails(android: android),
+        androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+      );
+    }
   }
 
- static Future<void> schedulePrayers(List<PrayerItem> items) async {
-  final now = DateTime.now();
-  for (var i = 0; i < items.length; i++) {
-    final parts = items[i].time24.split(':');
-    if (parts.length < 2) continue;
-    final h = int.tryParse(parts[0].trim());
-    final m = int.tryParse(parts[1].substring(0, 2));
-    if (h == null || m == null) continue;
-    var dt = DateTime(now.year, now.month, now.day, h, m);
-    if (dt.isBefore(now)) dt = dt.add(const Duration(days: 1));
-    await schedule(
-      id: 100 + i,
-      title: 'حان الآن وقت صلاة ${items[i].nameAr}',
-      body: '${items[i].nameAr} ${items[i].time24}',
-      dateTime: dt,
-    );
-  }
-}
- static Future<void> cancelAll() async {
+  static Future<void> cancelAll() async {
     await _plugin.cancelAll();
   }
 }
