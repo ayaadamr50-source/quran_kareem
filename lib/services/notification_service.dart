@@ -54,7 +54,7 @@ class NotificationService {
  static Future<void> schedulePrayers(List<PrayerItem> items) async {
   final now = DateTime.now();
   for (var i = 0; i < items.length; i++) {
-    final parts = items[i].time.split(':');
+    final parts = items[i].time24.split(':');
     if (parts.length < 2) continue;
     final h = int.tryParse(parts[0].trim());
     final m = int.tryParse(parts[1].substring(0, 2));
@@ -63,8 +63,8 @@ class NotificationService {
     if (dt.isBefore(now)) dt = dt.add(const Duration(days: 1));
     await schedule(
       id: 100 + i,
-      title: 'حان الآن وقت صلاة ${items[i].name}',
-      body: '${items[i].name} ${items[i].time}',
+      title: 'حان الآن وقت صلاة ${items[i].nameAr}',
+      body: '${items[i].nameAr} ${items[i].time24}',
       dateTime: dt,
     );
   }
