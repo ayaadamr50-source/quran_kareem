@@ -12,11 +12,23 @@ class PrayerTimesService {
   PrayerTimesService(this._storage, {http.Client? client})
       : _client = client ?? http.Client();
 
+  String _todayStr() {
+    final now = DateTime.now();
+    return '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}';
+  }
+
   PrayerTimesData? readCached() {
     final raw = _storage.getPrayerCache();
     if (raw == null || raw.isEmpty) return null;
     try {
-      return PrayerTimesData.fromCacheJson(jsonDecode(raw) as Map<String, dynamic>);
+      final data =
+          PrayerTimesData.fromCacheJson(jsonDecode(raw) as Map<String, dynamic>);
+      final now = DateTime.now();
+      final f = data.fetchedForDate;
+      final isToday = f.year == now.year && f.month == now.month && f.day == now.day;
+      // كاش قديم من يوم فات: ما نعرضش تاريخه، نجبر التطبيق يجيب تاريخ النهاردة
+      if (!isToday) return null;
+      return data;
     } catch (_) {
       return null;
     }
@@ -24,7 +36,8 @@ class PrayerTimesService {
 
   Future<PrayerTimesData> fetchByCity(CityOption city, {int? methodId}) async {
     final method = methodId ?? city.defaultMethod;
-    final uri = Uri.parse('$_baseUrl/timingsByCity').replace(queryParameters: {
+    final uri = Uri.parse('$_baseUrl/timingsByCity/${_todayStr()}')
+        .replace(queryParameters: {
       'city': city.apiCity,
       'country': city.apiCountry,
       'method': method.toString(),
@@ -50,10 +63,8 @@ class PrayerTimesService {
     required String label,
     required int methodId,
   }) async {
-    final now = DateTime.now();
-    final dateStr =
-        '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}';
-    final uri = Uri.parse('$_baseUrl/timings/$dateStr').replace(queryParameters: {
+    final uri = Uri.parse('$_baseUrl/timings/${_todayStr()}')
+        .replace(queryParameters: {
       'latitude': latitude.toStringAsFixed(4),
       'longitude': longitude.toStringAsFixed(4),
       'method': methodId.toString(),
