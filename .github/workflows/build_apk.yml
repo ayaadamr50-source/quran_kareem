@@ -34,6 +34,23 @@ jobs:
           flutter-version: '3.50.0'
           cache: true
 
+      - name: Download adhan sounds into Android raw resources
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          curl -fL --retry 3 -o android/app/src/main/res/raw/adhan_afasy.mp3 https://cdn.aladhan.com/audio/adhans/a1.mp3
+          curl -fL --retry 3 -o android/app/src/main/res/raw/adhan_nafees.mp3 https://cdn.aladhan.com/audio/adhans/a2.mp3
+          curl -fL --retry 3 -o android/app/src/main/res/raw/adhan_ozcan.mp3 https://cdn.aladhan.com/audio/adhans/a3.mp3
+          curl -fL --retry 3 -o android/app/src/main/res/raw/adhan_afasy2.mp3 https://cdn.aladhan.com/audio/adhans/a6.mp3
+          curl -fL --retry 3 -o android/app/src/main/res/raw/adhan_zahrani.mp3 https://cdn.aladhan.com/audio/adhans/a7.mp3
+          ls -lh android/app/src/main/res/raw
+          for f in android/app/src/main/res/raw/adhan_*.mp3; do
+            size=$(stat -c%s "$f")
+            if [ "$size" -lt 100000 ]; then
+              echo "::error::Adhan file $f is too small ($size bytes), download may have failed."
+              exit 1
+            fi
+          done
+
       - name: Install dependencies
         run: flutter pub get
 
@@ -103,6 +120,7 @@ jobs:
           - تحديث تلقائي داخل التطبيق من GitHub Releases
           - إذاعات القرآن الكريم المباشرة
           - مواقيت الصلاة والتاريخ الهجري مع عداد تنازلي
+          - تنبيه الأذان مع اختيار المؤذن
           - الأذكار اليومية والمسبحة الإلكترونية (بدون إنترنت)
           - بوصلة اتجاه القبلة" \
               --latest
