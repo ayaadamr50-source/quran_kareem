@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/cities.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/formatters.dart';
 import '../services/app_state.dart';
+import '../services/storage_service.dart';
 import '../widgets/islamic_pattern.dart';
 
 class PrayerTimesScreen extends StatefulWidget {
@@ -18,6 +20,8 @@ class PrayerTimesScreen extends StatefulWidget {
 class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
   Timer? _ticker;
   DateTime _now = DateTime.now();
+  final AudioPlayer _previewPlayer = AudioPlayer();
+  String? _previewingId;
 
   @override
   void initState() {
@@ -25,12 +29,38 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
+    _previewPlayer.playerStateStream.listen((s) {
+      if (s.processingState == ProcessingState.completed && mounted) {
+        setState(() => _previewingId = null);
+      }
+    });
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _previewPlayer.dispose();
     super.dispose();
+  }
+
+  Future<void> _togglePreview(MuezzinOption m) async {
+    if (_previewingId == m.id) {
+      await _previewPlayer.stop();
+      if (mounted) setState(() => _previewingId = null);
+      return;
+    }
+    try {
+      await _previewPlayer.setUrl(m.previewUrl);
+      if (mounted) setState(() => _previewingId = m.id);
+      await _previewPlayer.play();
+    } catch (_) {
+      if (mounted) {
+        setState(() => _previewingId = null);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذّر تشغيل التجربة، تحقق من الإنترنت.')),
+        );
+      }
+    }
   }
 
   IconData _prayerIcon(String key) {
@@ -177,6 +207,53 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     );
   }
 
+  Widget _buildAdhanCard(BuildContext context, AppState state, Color accent) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('تنبيه الأذان', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('يؤذّن عند دخول وقت كل صلاة'),
+              value: state.adhanEnabled,
+              onChanged: state.setAdhanEnabled,
+            ),
+            if (state.adhanEnabled) ...[
+              const Divider(),
+              Text('اختر المؤذن', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              for (final m in kMuezzins)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    state.muezzin.id == m.id
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_off_rounded,
+                    color: state.muezzin.id == m.id ? accent : null,
+                  ),
+                  title: Text(m.nameAr),
+                  trailing: IconButton(
+                    icon: Icon(
+                      _previewingId == m.id
+                          ? Icons.stop_circle_rounded
+                          : Icons.play_circle_outline_rounded,
+                      color: accent,
+                    ),
+                    tooltip: 'سماع تجربة',
+                    onPressed: () => _togglePreview(m),
+                  ),
+                  onTap: () => state.selectMuezzin(m),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -194,6 +271,8 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
     final countdown =
         nextPrayer != null ? nextPrayer.dateTime.difference(_now) : Duration.zero;
     final items = data?.getItemsForDate(_now) ?? const [];
+    final gregorianToday =
+        '${_now.day.toString().padLeft(2, '0')}-${_now.month.toString().padLeft(2, '0')}-${_now.year}';
 
     return Scaffold(
       appBar: AppBar(
@@ -216,7 +295,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
           children: [
-            // Location bar
             Card(
               child: InkWell(
                 onTap: () => _showCityPicker(context, state),
@@ -276,7 +354,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                 ),
               )
             else if (data != null) ...[
-              // Next prayer hero card
               Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
@@ -312,7 +389,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              data.gregorianDate,
+                              gregorianToday,
                               style: TextStyle(
                                 color: Colors.white.withValues(alpha: 0.72),
                                 fontSize: 12.5,
@@ -353,7 +430,6 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Daily timings list
               for (final p in items) ...[
                 Builder(builder: (context) {
                   final isNext = nextPrayer?.key == p.key &&
@@ -436,10 +512,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
                 }),
                 const SizedBox(height: 8),
               ],
+              const SizedBox(height: 8),
+              _buildAdhanCard(context, state, accent),
             ],
-          ],
-        ),
-      ),
-    );
-  }
-}
+     
