@@ -53,11 +53,14 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
       - name: Generate app icon
         run: |
-          ffmpeg -y -i assets/IMG-20270101-WA0432.webp assets/icon.png
+          python3 -m pip install --quiet Pillow
+          python3 -c "from PIL import Image; im=Image.open('assets/IMG-20270101-WA0432.webp').convert('RGB'); s=min(im.size); im.crop(((im.width-s)//2,(im.height-s)//2,(im.width+s)//2,(im.height+s)//2)).resize((1024,1024)).save('assets/icon.png')"
           flutter pub add --dev flutter_launcher_icons
-          dart run flutter_launcher_icons
+          printf 'flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: "assets/icon.png"\n' > flutter_launcher_icons.yaml
+          dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
 
       - name: Analyze code
         run: flutter analyze
@@ -111,43 +114,13 @@ jobs:
           VERSION=$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1)
           VERSION=${VERSION%%+*}
           if [ -z "$VERSION" ]; then
-            echo "::error::Could not read version from pubspec.yaml."
+            echo "::error::Could not read version from pubspec.yaml"
             exit 1
           fi
-          TAG="v${VERSION}"
-          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
-          create_release() {
-            gh release create "$TAG" "$APK_PATH" \
-              --title "$TAG" \
-              --notes "رابط التحميل المباشر لتطبيق جامع القراء (Android APK):
-          - جميع القراء والمشايخ (246+ قارئ) مع البحث والفلترة حسب الرواية
-          - التشغيل في الخلفية مع إشعار التحكم و MediaSession و WakeLock
-          - تحديث تلقائي داخل التطبيق من GitHub Releases
-          - إذاعات القرآن الكريم المباشرة
-          - مواقيت الصلاة والتاريخ الهجري مع عداد تنازلي
-          - تنبيه الأذان مع اختيار المؤذن
-          - الأذكار اليومية والمسبحة الإلكترونية (بدون إنترنت)
-          - بوصلة اتجاه القبلة" \
-              --latest
-          }
-
+          TAG="v$VERSION"
+          cp build/app/outputs/flutter-apk/app-release.apk quran-kareem.apk
           if gh release view "$TAG" >/dev/null 2>&1; then
-            if gh release upload "$TAG" "$APK_PATH" --clobber; then
-              gh release edit "$TAG" --title "$TAG" --latest
-            else
-              echo "::warning::Upload to release $TAG failed; replacing the release."
-              if ! gh release delete "$TAG" --yes; then
-                if gh release view "$TAG" >/dev/null 2>&1; then
-                  echo "::error::Could not delete the broken release $TAG."
-                  exit 1
-                fi
-              fi
-              create_release
-            fi
+            gh release upload "$TAG" quran-kareem.apk --clobber
           else
-            create_release
+            gh release create "$TAG" quran-kareem.apk --title "Quran Kareem $TAG" --notes "Android release $TAG"
           fi
-
-      - name: Clean up signing files
-        if: always()
-        run: rm -f android/upload-keystore.jks android/key.properties
