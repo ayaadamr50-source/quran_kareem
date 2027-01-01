@@ -143,7 +143,7 @@ class AppState extends ChangeNotifier {
         _selectedCity,
         methodId: _calculationMethod,
       );
-      _prayerError = null;await NotificationService.schedulePrayers(_prayerTimes!.items);
+      _prayerError = null;await NotificationService.schedulePrayers(_prayerTimes!.getItemsForDate(DateTime.now()));
     } catch (_) {
       if (_prayerTimes == null) {
         _prayerError = 'تعذّر تحميل مواقيت الصلاة. تحقق من اتصالك بالإنترنت.';
