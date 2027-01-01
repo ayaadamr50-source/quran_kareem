@@ -1,4 +1,4 @@
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import '../models/prayer_times.dart';import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -51,7 +51,25 @@ class NotificationService {
     );
   }
 
-  static Future<void> cancelAll() async {
+ static Future<void> schedulePrayers(List<PrayerItem> items) async {
+  final now = DateTime.now();
+  for (var i = 0; i < items.length; i++) {
+    final parts = items[i].time.split(':');
+    if (parts.length < 2) continue;
+    final h = int.tryParse(parts[0].trim());
+    final m = int.tryParse(parts[1].substring(0, 2));
+    if (h == null || m == null) continue;
+    var dt = DateTime(now.year, now.month, now.day, h, m);
+    if (dt.isBefore(now)) dt = dt.add(const Duration(days: 1));
+    await schedule(
+      id: 100 + i,
+      title: 'حان الآن وقت صلاة ${items[i].name}',
+      body: '${items[i].name} ${items[i].time}',
+      dateTime: dt,
+    );
+  }
+}
+ static Future<void> cancelAll() async {
     await _plugin.cancelAll();
   }
 }
