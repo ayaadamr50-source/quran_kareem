@@ -60,7 +60,7 @@ jobs:
           python3 -c "from PIL import Image; im=Image.open('assets/IMG-20270101-WA0432.webp').convert('RGB'); s=min(im.size); im.crop(((im.width-s)//2,(im.height-s)//2,(im.width+s)//2,(im.height+s)//2)).resize((1024,1024)).save('assets/icon.png')"
           flutter pub add --dev flutter_launcher_icons
           printf 'flutter_launcher_icons:\n  android: true\n  ios: false\n  image_path: "assets/icon.png"\n' > flutter_launcher_icons.yaml
-          dart run flutter_launcher_icons -f flutter_launcher_icons.yaml
+          dart run flutter_launcher_icons:main-f flutter_launcher_icons.yaml
 
       - name: Analyze code
         run: flutter analyze
