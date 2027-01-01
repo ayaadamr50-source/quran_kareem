@@ -1,4 +1,6 @@
-import 'notification_service.dart';import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+import 'notification_service.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/constants/cities.dart';
 import '../data/fallback_surahs.dart';
@@ -37,6 +39,11 @@ class AppState extends ChangeNotifier {
   bool _isLoadingPrayer = false;
   String? _prayerError;
 
+  bool _adhanEnabled = true;
+  MuezzinOption _muezzin = kMuezzins.first;
+  Timer? _dayRolloverTimer;
+  DateTime _lastKnownDay = DateTime.now();
+
   int _tasbihTotal = 0;
 
   AppState({
@@ -65,6 +72,9 @@ class AppState extends ChangeNotifier {
   bool get isLoadingPrayer => _isLoadingPrayer;
   String? get prayerError => _prayerError;
 
+  bool get adhanEnabled => _adhanEnabled;
+  MuezzinOption get muezzin => _muezzin;
+
   int get tasbihTotal => _tasbihTotal;
 
   List<Reciter> get featuredReciters {
@@ -85,8 +95,9 @@ class AppState extends ChangeNotifier {
     _selectedCity = storage.getSelectedCity();
     _calculationMethod = storage.getCalculationMethod();
     _tasbihTotal = storage.getTasbihTotal();
+    _adhanEnabled = storage.adhanEnabled;
+    _muezzin = storage.selectedMuezzin;
 
-    // Load caches synchronously for instant startup
     final cachedCatalog = quranApi.readCachedCatalog();
     if (cachedCatalog != null) {
       _reciters = cachedCatalog.reciters;
@@ -102,11 +113,47 @@ class AppState extends ChangeNotifier {
     _prayerTimes = prayerApi.readCached();
     notifyListeners();
 
-    // Refresh live data in background
+    // لو اليوم قلب والتطبيق مفتوح، حدّث التاريخ والمواقيت تلقائياً
+    _lastKnownDay = DateTime.now();
+    _dayRolloverTimer?.cancel();
+    _dayRolloverTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      final now = DateTime.now();
+      if (now.day != _lastKnownDay.day ||
+          now.month != _lastKnownDay.month ||
+          now.year != _lastKnownDay.year) {
+        _lastKnownDay = now;
+        loadPrayerTimes();
+      }
+    });
+
     await Future.wait([
       loadCatalog(silentIfCached: cachedCatalog != null),
       loadPrayerTimes(),
     ]);
+  }
+
+  Future<void> _rescheduleAdhan() async {
+    final data = _prayerTimes;
+    if (data == null) return;
+    await NotificationService.schedulePrayers(
+      data.getItemsForDate(DateTime.now()),
+      adhanEnabled: _adhanEnabled,
+      muezzin: _muezzin,
+    );
+  }
+
+  Future<void> setAdhanEnabled(bool value) async {
+    _adhanEnabled = value;
+    notifyListeners();
+    await storage.setAdhanEnabled(value);
+    await _rescheduleAdhan();
+  }
+
+  Future<void> selectMuezzin(MuezzinOption muezzin) async {
+    _muezzin = muezzin;
+    notifyListeners();
+    await storage.setMuezzinId(muezzin.id);
+    await _rescheduleAdhan();
   }
 
   Future<void> loadCatalog({bool silentIfCached = false}) async {
@@ -143,7 +190,8 @@ class AppState extends ChangeNotifier {
         _selectedCity,
         methodId: _calculationMethod,
       );
-      _prayerError = null;await NotificationService.schedulePrayers(_prayerTimes!.getItemsForDate(DateTime.now()));
+      _prayerError = null;
+      await _rescheduleAdhan();
     } catch (_) {
       if (_prayerTimes == null) {
         _prayerError = 'تعذّر تحميل مواقيت الصلاة. تحقق من اتصالك بالإنترنت.';
@@ -218,6 +266,7 @@ class AppState extends ChangeNotifier {
         methodId: _calculationMethod,
       );
       _prayerError = null;
+      await _rescheduleAdhan();
       _isLoadingPrayer = false;
       notifyListeners();
       return null;
