@@ -516,3 +516,9 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
               _buildAdhanCard(context, state, accent),
             ],
      
+          ],
+        ),
+      ),
+    );
+  }
+}
