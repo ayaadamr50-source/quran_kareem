@@ -8,13 +8,13 @@ import 'services/audio_player_service.dart';
 import 'services/prayer_times_service.dart';
 import 'services/quran_api_service.dart';
 import 'services/quran_audio_handler.dart';
-import 'services/storage_service.dart';
+import 'services/storage_service.dart';import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final storage = StorageService();
-  await storage.init();
+  await storage.init();  await NotificationService.init();
 
   QuranAudioHandler? audioHandler;
   try {
