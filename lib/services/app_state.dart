@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'notification_service.dart';import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 import '../core/constants/cities.dart';
 import '../data/fallback_surahs.dart';
@@ -143,7 +143,7 @@ class AppState extends ChangeNotifier {
         _selectedCity,
         methodId: _calculationMethod,
       );
-      _prayerError = null;
+      _prayerError = null;await NotificationService.schedulePrayers(_prayerTimes!.items);
     } catch (_) {
       if (_prayerTimes == null) {
         _prayerError = 'تعذّر تحميل مواقيت الصلاة. تحقق من اتصالك بالإنترنت.';
