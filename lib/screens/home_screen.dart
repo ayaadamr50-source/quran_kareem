@@ -27,10 +27,12 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   Timer? _ticker;
   DateTime _now = DateTime.now();
+  bool _hasUpdate = false;
 
   @override
   void initState() {
     super.initState();
+    AppUpdateService.checkForUpdate().then((info) { if (mounted && info != null) setState(() => _hasUpdate = true); });
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
@@ -183,7 +185,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               IconButton(
                 onPressed: () => _showAboutSheet(context),
-                icon: const Icon(Icons.info_outline_rounded),
+                icon: Badge(isLabelVisible: _hasUpdate, child: const Icon(Icons.info_outline_rounded)),
                 tooltip: 'حول التطبيق والتحديثات',
               ),
               const SizedBox(width: 4),
